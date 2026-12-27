@@ -1,0 +1,59 @@
+{
+  "name": "sova-syntax",
+  "displayName": "Сова Синтаксис",
+  "description": "TextMate-грамматика подсветки синтаксиса для языка «Сова»",
+  "version": "0.4.0",
+  "publisher": "sova-kod",
+  "icon": "images/sova-256.png",
+  "license": "ОГЛ",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sova-kod/sova-syntax"
+  },
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "сова",
+    "sova",
+    "russian",
+    "syntax highlighting"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "sova",
+        "aliases": [
+          "Сова",
+          "cова",
+          "Sova",
+          "sova"
+        ],
+        "extensions": [
+          ".код"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "sova",
+        "scopeName": "source.sova",
+        "path": "./syntaxes/sova.tmLanguage.json"
+      }
+    ]
+  },
+  "scripts": {
+    "package": "npx --yes @vscode/vsce package --allow-missing-repository"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
+  "private": true
+}
