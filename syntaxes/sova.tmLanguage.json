@@ -1,0 +1,551 @@
+{
+	"$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+	"name": "Сова",
+	"scopeName": "source.sova",
+	"comment": "Грамматика языка «Сова».",
+	"patterns": [
+		{ "include": "#comment-doc" },
+		{ "include": "#comment-block" },
+		{ "include": "#comment-line" },
+		{ "include": "#annotation" },
+		{ "include": "#annotation-bare" },
+		{ "include": "#string-template" },
+		{ "include": "#reification" },
+		{ "include": "#string-raw" },
+		{ "include": "#string-bytes" },
+		{ "include": "#string-quoted" },
+		{ "include": "#number" },
+		{ "include": "#char" },
+		{ "include": "#function-declaration" },
+		{ "include": "#class-declaration" },
+		{ "include": "#class-inheritance" },
+		{ "include": "#each-from" },
+		{ "include": "#keywords" },
+		{ "include": "#protocol-method" },
+		{ "include": "#types" },
+		{ "include": "#exceptions" },
+		{ "include": "#special-names" },
+		{ "include": "#names" },
+		{ "include": "#operators" }
+	],
+	"repository": {
+		"comment-line": {
+			"comment": "Строчный комментарий // до конца строки",
+			"match": "//.*$",
+			"name": "comment.line.double-slash.sova"
+		},
+		"comment-block": {
+			"comment": "Блочный комментарий /* */ с поддержкой вложенности через рекурсивный контекст",
+			"begin": "/\\*",
+			"end": "\\*/",
+			"name": "comment.block.sova",
+			"patterns": [
+				{ "include": "#comment-block" }
+			]
+		},
+		"comment-doc": {
+			"comment": "Документирующий комментарий /** */ с тегами @тип, @параметр, @возврат, @исключение; /**/ — пустой блочный, а не документация",
+			"begin": "/\\*\\*(?!/)",
+			"end": "\\*/",
+			"name": "comment.block.documentation.sova",
+			"patterns": [
+				{
+					"match": "@[А-Яа-яЁёA-Za-z_][А-Яа-яЁёA-Za-z0-9_]*",
+					"name": "keyword.other.documentation.sova"
+				},
+				{ "include": "#comment-block" }
+			]
+		},
+		"annotation": {
+			"comment": "Аннотация объявления с атрибутами: @json[имя:\"человек\", требуется:истина]; имя пишется слитно с @, пробел после @ — лексическая ошибка",
+			"name": "meta.annotation.sova",
+			"begin": "(@)([А-Яа-яЁёA-Za-z_][А-Яа-яЁёA-Za-z0-9_]*)[ \\t]*(\\[)",
+			"beginCaptures": {
+				"1": { "name": "punctuation.definition.annotation.sova" },
+				"2": { "name": "entity.other.attribute-name.sova" },
+				"3": { "name": "punctuation.definition.annotation.begin.sova" }
+			},
+			"end": "\\]",
+			"endCaptures": {
+				"0": { "name": "punctuation.definition.annotation.end.sova" }
+			},
+			"patterns": [
+				{
+					"comment": "Ключ атрибута перед двоеточием",
+					"match": "([А-Яа-яЁёA-Za-z_][А-Яа-яЁёA-Za-z0-9_]*)[ \\t]*:",
+					"captures": {
+						"1": { "name": "entity.other.attribute-name.sova" }
+					}
+				},
+				{ "include": "#string-quoted" },
+				{ "include": "#char" },
+				{
+					"comment": "Знак минус перед числовым значением атрибута",
+					"match": "-(?=[ \\t]*\\d)",
+					"name": "keyword.operator.arithmetic.sova"
+				},
+				{ "include": "#annotation-number" },
+				{
+					"match": "\\b(истина|ложь)\\b",
+					"name": "constant.language.sova"
+				},
+				{
+					"match": ",",
+					"name": "punctuation.separator.sova"
+				},
+				{
+					"comment": "Флаг без значения, например [пропустить]",
+					"match": "[А-Яа-яЁёA-Za-z_][А-Яа-яЁёA-Za-z0-9_]*",
+					"name": "constant.other.sova"
+				}
+			]
+		},
+		"annotation-bare": {
+			"comment": "Аннотация без атрибутов: @json",
+			"match": "(@)([А-Яа-яЁёA-Za-z_][А-Яа-яЁёA-Za-z0-9_]*)",
+			"name": "meta.annotation.sova",
+			"captures": {
+				"1": { "name": "punctuation.definition.annotation.sova" },
+				"2": { "name": "entity.other.attribute-name.sova" }
+			}
+		},
+		"string-template": {
+			"comment": "Шаблонная строка с интерполяцией $\"текст {выражение}\"; выражения — полноценный код (вложенные шаблоны поддерживаются). Перенос строки внутри — ошибка сканера, поэтому литерал заканчивается кавычкой или концом строки",
+			"name": "string.template.sova",
+			"begin": "\\$\"",
+			"beginCaptures": {
+				"0": { "name": "punctuation.definition.string.begin.sova" }
+			},
+			"end": "\"|(?=$)",
+			"endCaptures": {
+				"0": { "name": "punctuation.definition.string.end.sova" }
+			},
+			"patterns": [
+				{
+					"comment": "Экранирование фигурных скобок: {{ -> { и }} -> }",
+					"match": "\\{\\{|\\}\\}",
+					"name": "constant.character.escape.sova"
+				},
+				{ "include": "#template-expression" },
+				{ "include": "#string-escape" }
+			]
+		},
+		"template-expression": {
+			"comment": "Интерполяция {…} внутри шаблонной строки; $base включает всю грамматику — вложенность любого уровня",
+			"name": "meta.template.expression.sova",
+			"begin": "\\{",
+			"beginCaptures": {
+				"0": { "name": "punctuation.definition.interpolation.begin.sova" }
+			},
+			"end": "\\}",
+			"endCaptures": {
+				"0": { "name": "punctuation.definition.interpolation.end.sova" }
+			},
+			"patterns": [
+				{ "include": "#nested-braces" },
+				{ "include": "$base" }
+			]
+		},
+		"nested-braces": {
+			"comment": "Вложенные фигурные скобки внутри выражения шаблона или рефикации (тело анонимной функции): сканер ведёт их стеком состояний",
+			"begin": "\\{",
+			"end": "\\}",
+			"patterns": [
+				{ "include": "#nested-braces" },
+				{ "include": "$base" }
+			]
+		},
+		"reification": {
+			"comment": "Рефикация имени ${выражение} — возвращает имя, как оно написано в коде (аналог nameof); аргумент не вычисляется, но грамматически это обычное выражение",
+			"name": "meta.reification.sova",
+			"begin": "\\$\\{",
+			"beginCaptures": {
+				"0": { "name": "punctuation.definition.reification.begin.sova" }
+			},
+			"end": "\\}",
+			"endCaptures": {
+				"0": { "name": "punctuation.definition.reification.end.sova" }
+			},
+			"patterns": [
+				{ "include": "#nested-braces" },
+				{ "include": "$base" }
+			]
+		},
+		"string-raw": {
+			"comment": "Сырой текст `...` — без экранирования",
+			"begin": "`",
+			"end": "`",
+			"name": "string.quoted.other.sova"
+		},
+		"string-bytes": {
+			"comment": "Байтовый литерал б\"...\" / Б\"...\": префикс входит в литерал, \\xNN и \\NNN дают ровно один байт; перенос строки внутри запрещён",
+			"begin": "\\b[бБ]\"",
+			"end": "\"|(?=$)",
+			"name": "string.quoted.double.bytes.sova",
+			"patterns": [
+				{ "include": "#bytes-escape" }
+			]
+		},
+		"string-quoted": {
+			"comment": "Обычная строка \"...\" — перенос строки внутри запрещён, поэтому литерал заканчивается кавычкой или концом строки (незакрытая строка не 'съедает' остаток файла)",
+			"begin": "\"",
+			"end": "\"|(?=$)",
+			"name": "string.quoted.double.sova",
+			"patterns": [
+				{ "include": "#string-escape" }
+			]
+		},
+		"string-escape": {
+			"comment": "Экранирование: \\n \\t \\\\ \\\" \\u2665 \\U0001F600 \\x41 \\101; \\x — 1+ hex, восьмеричное — 1+ цифр, как в сканере",
+			"match": "\\\\(?:u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|x[0-9A-Fa-f]+|[0-7]+|[\"'\\\\nrtbfv])",
+			"name": "constant.character.escape.sova"
+		},
+		"bytes-escape": {
+			"comment": "Экранирование байтового литерала: \\xNN — ровно 2 hex-цифры, восьмеричное — 1..3 цифры, \\uXXXX, \\UXXXXXXXX и простые \\n \\t \\\\ \\\" и т.п., как в сканере байтов",
+			"match": "\\\\(?:u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|x[0-9A-Fa-f]{2}|[0-7]{1,3}|[\"'\\\\nrtbfv])",
+			"name": "constant.character.escape.sova"
+		},
+		"number": {
+			"patterns": [
+				{
+					"comment": "Двоичное с основанием: 2'1010, байтовый суффикс б/Б: 2'1010б (разряды только 0/1, как в сканере)",
+					"match": "\\b(2')([01](?:[01_]*[01])?)([бБ])?",
+					"captures": {
+						"1": { "name": "constant.numeric.base.sova" },
+						"2": { "name": "constant.numeric.sova" },
+						"3": { "name": "constant.numeric.suffix.sova" }
+					}
+				},
+				{
+					"comment": "Восьмеричное с основанием: 8'777, байтовый суффикс б/Б: 8'377Б",
+					"match": "\\b(8')([0-7](?:[0-7_]*[0-7])?)([бБ])?",
+					"captures": {
+						"1": { "name": "constant.numeric.base.sova" },
+						"2": { "name": "constant.numeric.sova" },
+						"3": { "name": "constant.numeric.suffix.sova" }
+					}
+				},
+				{
+					"comment": "Шестнадцатеричное с основанием: 16'FF, байтовый суффикс б/Б: 16'FFб",
+					"match": "\\b(16')([0-9A-Fa-f](?:[0-9A-Fa-f_]*[0-9A-Fa-f])?)([бБ])?",
+					"captures": {
+						"1": { "name": "constant.numeric.base.sova" },
+						"2": { "name": "constant.numeric.sova" },
+						"3": { "name": "constant.numeric.suffix.sova" }
+					}
+				},
+				{
+					"comment": "Целая запись с байтовым суффиксом б/Б (Байт): 10б, 255Б, 1_0б; у вещественных б — лексическая ошибка сканера",
+					"match": "\\b(\\d(?:[\\d_]*\\d)?)([бБ])",
+					"captures": {
+						"1": { "name": "constant.numeric.sova" },
+						"2": { "name": "constant.numeric.suffix.sova" }
+					}
+				},
+				{
+					"comment": "Вещественное или десятичное с суффиксом в/В (Вещест) и д/Д (Десятич): 3.14д, 1.5e-3в, 1e3д",
+					"match": "\\b(\\d(?:[\\d_]*\\d)?(?:\\.\\d(?:[\\d_]*\\d)?(?:[eE][+-]?\\d(?:[\\d_]*\\d)?)?|[eE][+-]?\\d(?:[\\d_]*\\d)?))([двДВ])",
+					"captures": {
+						"1": { "name": "constant.numeric.sova" },
+						"2": { "name": "constant.numeric.suffix.sova" }
+					}
+				},
+				{
+					"comment": "Целая запись с суффиксом в/В (Вещест) и д/Д (Десятич): 1д, 5в, 1_000д; суффикс действует и без точки",
+					"match": "\\b(\\d(?:[\\d_]*\\d)?)([двДВ])",
+					"captures": {
+						"1": { "name": "constant.numeric.sova" },
+						"2": { "name": "constant.numeric.suffix.sova" }
+					}
+				},
+				{
+					"comment": "Вещественное без суффикса: 3.14, 1.5e-3, 1e3",
+					"match": "\\b(\\d(?:[\\d_]*\\d)?(?:\\.\\d(?:[\\d_]*\\d)?(?:[eE][+-]?\\d(?:[\\d_]*\\d)?)?|[eE][+-]?\\d(?:[\\d_]*\\d)?))",
+					"captures": {
+						"1": { "name": "constant.numeric.sova" }
+					}
+				},
+				{
+					"comment": "Целое: 123, 1_000; сразу за числом может стоять имя (123абв — ЦЕЛОЕ + имя), поэтому правой границы слова нет",
+					"match": "\\b(\\d(?:[\\d_]*\\d)?)",
+					"captures": {
+						"1": { "name": "constant.numeric.sova" }
+					}
+				}
+			]
+		},
+		"annotation-number": {
+			"comment": "Числовые значения атрибутов аннотации: парсер принимает ЦЕЛОЕ (включая основания 2'/8'/16'), ВЕЩЕСТ и ДЕСЯТИЧ, но не БАЙТ (суффикс б/Б) и не БАЙТЫ — поэтому здесь нет байтовых правил",
+			"patterns": [
+				{
+					"comment": "Двоичное с основанием: 2'1010 (без байтового суффикса)",
+					"match": "\\b(2')([01](?:[01_]*[01])?)",
+					"captures": {
+						"1": { "name": "constant.numeric.base.sova" },
+						"2": { "name": "constant.numeric.sova" }
+					}
+				},
+				{
+					"comment": "Восьмеричное с основанием: 8'777 (без байтового суффикса)",
+					"match": "\\b(8')([0-7](?:[0-7_]*[0-7])?)",
+					"captures": {
+						"1": { "name": "constant.numeric.base.sova" },
+						"2": { "name": "constant.numeric.sova" }
+					}
+				},
+				{
+					"comment": "Шестнадцатеричное с основанием: 16'FF (без байтового суффикса)",
+					"match": "\\b(16')([0-9A-Fa-f](?:[0-9A-Fa-f_]*[0-9A-Fa-f])?)",
+					"captures": {
+						"1": { "name": "constant.numeric.base.sova" },
+						"2": { "name": "constant.numeric.sova" }
+					}
+				},
+				{
+					"comment": "Вещественное или десятичное с суффиксом в/В и д/Д: 3.14д, 1.5e-3в, 1e3д",
+					"match": "\\b(\\d(?:[\\d_]*\\d)?(?:\\.\\d(?:[\\d_]*\\d)?(?:[eE][+-]?\\d(?:[\\d_]*\\d)?)?|[eE][+-]?\\d(?:[\\d_]*\\d)?))([двДВ])",
+					"captures": {
+						"1": { "name": "constant.numeric.sova" },
+						"2": { "name": "constant.numeric.suffix.sova" }
+					}
+				},
+				{
+					"comment": "Целая запись с суффиксом в/В и д/Д: 1д, 5в",
+					"match": "\\b(\\d(?:[\\d_]*\\d)?)([двДВ])",
+					"captures": {
+						"1": { "name": "constant.numeric.sova" },
+						"2": { "name": "constant.numeric.suffix.sova" }
+					}
+				},
+				{
+					"comment": "Вещественное без суффикса: 3.14, 1.5e-3",
+					"match": "\\b(\\d(?:[\\d_]*\\d)?(?:\\.\\d(?:[\\d_]*\\d)?(?:[eE][+-]?\\d(?:[\\d_]*\\d)?)?|[eE][+-]?\\d(?:[\\d_]*\\d)?))",
+					"captures": {
+						"1": { "name": "constant.numeric.sova" }
+					}
+				},
+				{
+					"comment": "Целое: 42, 1_000",
+					"match": "\\b(\\d(?:[\\d_]*\\d)?)",
+					"captures": {
+						"1": { "name": "constant.numeric.sova" }
+					}
+				}
+			]
+		},
+		"char": {
+			"comment": "Символьный литерал: 'а', '\\n', '\\u2665', '\\0', ''. Перенос строки внутри запрещён — литерал заканчивается апострофом или концом строки.",
+			"begin": "'",
+			"end": "'|(?=$)",
+			"name": "string.quoted.single.sova",
+			"patterns": [
+				{ "include": "#string-escape" }
+			]
+		},
+		"function-declaration": {
+			"comment": "Объявление функции: функ Имя",
+			"match": "\\b(функ)[ \\t]+([А-Яа-яЁёA-Za-z_][А-Яа-яЁёA-Za-z0-9_]*)",
+			"captures": {
+				"1": { "name": "keyword.declaration.sova" },
+				"2": { "name": "entity.name.function.sova" }
+			}
+		},
+		"class-declaration": {
+			"comment": "Объявление класса: класс Имя; параметры конструктора в скобках после имени разбираются обычными правилами",
+			"match": "\\b(класс)[ \\t]+([А-Яа-яЁёA-Za-z_][А-Яа-яЁёA-Za-z0-9_]*)",
+			"captures": {
+				"1": { "name": "keyword.declaration.sova" },
+				"2": { "name": "entity.name.class.sova" }
+			}
+		},
+		"class-inheritance": {
+			"comment": "Наследование: класс Потомок от Родитель, от Родитель(аргументы), от модуль.Родитель(аргументы); скобки вызова в имя предка не входят",
+			"match": "\\b(от)[ \\t]+((?:[А-Яа-яЁёA-Za-z_][А-Яа-яЁёA-Za-z0-9_]*[ \\t]*\\.[ \\t]*)*[А-Яа-яЁёA-Za-z_][А-Яа-яЁёA-Za-z0-9_]*)",
+			"captures": {
+				"1": { "name": "keyword.declaration.sova" },
+				"2": { "name": "entity.other.inherited-class.sova" }
+			}
+		},
+		"each-from": {
+			"comment": "Связка 'из' в цикле 'каждый X(, Y) из …' — управление, а не импорт. Переменную длину lookbehind поддерживает движок Oniguruma. Если 'каждый' на другой строке — срабатывает общее правило импорта",
+			"match": "(?<=\\bкаждый[ \\t]+[А-Яа-яЁёA-Za-z_][А-Яа-яЁёA-Za-z0-9_]*(?:[ \\t]*,[ \\t]*[А-Яа-яЁёA-Za-z_][А-Яа-яЁёA-Za-z0-9_]*)?[ \\t]*)\\b(из)\\b",
+			"captures": {
+				"1": { "name": "keyword.control.sova" }
+			}
+		},
+		"keywords": {
+			"patterns": [
+				{
+					"comment": "Управление потоком: условия, выбор, циклы, возврат",
+					"match": "\\b(если|иначе|выбор|когда|пока|для|каждый|прервать|продолжить|вернуть)\\b",
+					"name": "keyword.control.sova"
+				},
+				{
+					"comment": "Исключения",
+					"match": "\\b(попытка|бросить|поймать|завершить)\\b",
+					"name": "keyword.control.exception.sova"
+				},
+				{
+					"comment": "Объявления: пер/кон/функ/класс/создать + от (наследование)",
+					"match": "\\b(пер|кон|функ|класс|создать|от)\\b",
+					"name": "keyword.declaration.sova"
+				},
+				{
+					"comment": "Импорт модулей: импорт Имя из Пакет",
+					"match": "\\b(импорт|из)\\b",
+					"name": "keyword.control.import.sova"
+				},
+				{
+					"comment": "Связка 'как': импорт ... как Псевдоним, поймать Тип как имя",
+					"match": "\\bкак\\b",
+					"name": "keyword.control.sova"
+				},
+				{
+					"comment": "сам — текущий объект, пред — родитель (переменные языка)",
+					"match": "\\b(сам|пред)\\b",
+					"name": "variable.language.sova"
+				},
+				{
+					"comment": "Отношения: это, не (в связках 'не содержит', 'это не'), содержит. Scope keyword.control, а не keyword.operator.word: встроенные темы (Visual Studio Dark/Dark+) не окрашивают операторы",
+					"match": "\\b(это|не|содержит)\\b",
+					"name": "keyword.control.sova"
+				},
+				{
+					"comment": "Логические литералы и пустота",
+					"match": "\\b(истина|ложь|ничто)\\b",
+					"name": "constant.language.sova"
+				}
+			]
+		},
+		"protocol-method": {
+			"comment": "Метод протокола 'Строка' — единственный протокол, чьё имя совпадает со встроенным типом: сам.Строка(), к.Строка()",
+			"match": "(?<=\\.)(Строка)(?=[ \\t]*\\()",
+			"name": "support.function.sova"
+		},
+		"types": {
+			"comment": "Имена встроенных типов: значения-типы (Ничто, Целое, …) и печатные имена типов (Функция, Класс, Объект, Тип, Модуль)",
+			"match": "\\b(Ничто|Булево|Целое|Байт|Вещест|Десятич|Символ|Строка|Байты|Список|Словарь|Функция|Класс|Объект|Тип|Модуль)\\b",
+			"name": "support.type.sova"
+		},
+		"exceptions": {
+			"comment": "Иерархия встроенных исключений",
+			"match": "\\b(Исключение|ОшибкаИсполнения|ОшибкаВычисления|ОшибкаТипа|ОшибкаЗначения|ОшибкаИмпорта|ОшибкаВводаВывода|ОшибкаНеРеализовано|ОшибкаРекурсии|ОшибкаПрисваивания|ОшибкаДоступа|ОшибкаОтражения|ОшибкаJSON|ОшибкаДеленияНаНоль|ОшибкаВещественного|ОшибкаДесятичного|ОшибкаПереполнения)\\b",
+			"name": "support.class.exception.sova"
+		},
+		"special-names": {
+			"comment": "Особые имена после точки: протоколы классов (Равно, Содержит) и методы встроенного Исключение (Сообщение, Трассировка, Детали); метод 'Строка' — отдельным правилом protocol-method; конструктор задаётся ключевым словом 'создать', а не методом 'Создать'",
+			"match": "(?<=\\.)(Равно|Содержит|Сообщение|Трассировка|Детали)(?=[ \\t]*\\()",
+			"name": "support.function.sova"
+		},
+		"names": {
+			"patterns": [
+				{
+					"comment": "Вызов метода: имя после точки со скобкой",
+					"match": "(?<=\\.)[А-Яа-яЁёA-Za-z_][А-Яа-яЁёA-Za-z0-9_]*[ \\t]*(?=\\()",
+					"name": "variable.function.sova"
+				},
+				{
+					"comment": "Вызов функции: имя со скобкой",
+					"match": "\\b[А-Яа-яЁёA-Za-z_][А-Яа-яЁёA-Za-z0-9_]*[ \\t]*(?=\\()",
+					"name": "variable.function.sova"
+				},
+				{
+					"comment": "Публичное имя: первая буква заглавная",
+					"match": "\\b[А-ЯЁA-Z][А-Яа-яЁёA-Za-z0-9_]*\\b",
+					"name": "variable.other.public.sova"
+				},
+				{
+					"comment": "Приватное имя: первая буква строчная или _",
+					"match": "\\b[а-яёa-z_][А-Яа-яЁёA-Za-z0-9_]*\\b",
+					"name": "variable.other.sova"
+				}
+			]
+		},
+		"operators": {
+			"patterns": [
+				{
+					"comment": "Составное присваивание += -= *= /= %=",
+					"match": "\\+=|-=|\\*=|/=|%=",
+					"name": "keyword.operator.assignment.compound.sova"
+				},
+				{
+					"comment": "Битовые сдвиги << >>",
+					"match": "<<|>>",
+					"name": "keyword.operator.bitwise.sova"
+				},
+				{
+					"comment": "Сравнение == != <= >= < >",
+					"match": "==|!=|<=|>=|<|>",
+					"name": "keyword.operator.comparison.sova"
+				},
+				{
+					"comment": "Логика && || !",
+					"match": "&&|\\|\\||!",
+					"name": "keyword.operator.logical.sova"
+				},
+				{
+					"comment": "Побитовые & | ^ (после && и ||, чтобы не разбивать их)",
+					"match": "&|\\||\\^",
+					"name": "keyword.operator.bitwise.sova"
+				},
+				{
+					"comment": "Унарная длина: #список, #строка, #~числа[1..3]",
+					"match": "#",
+					"name": "keyword.operator.length.sova"
+				},
+				{
+					"comment": "Унарное удаление элемента, среза или последнего элемента: ~числа[1], ~числа[1..3], ~числа[]",
+					"match": "~",
+					"name": "keyword.operator.deletion.sova"
+				},
+				{
+					"comment": "Постфиксные инкремент и декремент ++ --",
+					"match": "\\+\\+|--",
+					"name": "keyword.operator.arithmetic.sova"
+				},
+				{
+					"comment": "Арифметика + - * / %",
+					"match": "[+\\-*/%]",
+					"name": "keyword.operator.arithmetic.sova"
+				},
+				{
+					"comment": "Присваивание =",
+					"match": "=",
+					"name": "keyword.operator.assignment.sova"
+				},
+				{
+					"comment": "Вариадичность параметров функция(...арг)",
+					"match": "\\.\\.\\.",
+					"name": "keyword.operator.ellipsis.sova"
+				},
+				{
+					"comment": "Срезы: числа[1..3], ~числа[1..3]. После вариадиков, чтобы ... не разбивался на .. и .",
+					"match": "\\.\\.",
+					"name": "keyword.operator.slice.sova"
+				},
+				{
+					"comment": "Доступ к члену",
+					"match": "\\.",
+					"name": "punctuation.accessor.sova"
+				},
+				{
+					"comment": "Разделители , ; :",
+					"match": "[,;:]",
+					"name": "punctuation.separator.sova"
+				},
+				{
+					"match": "\\(|\\)",
+					"name": "meta.brace.round.sova"
+				},
+				{
+					"match": "\\[|\\]",
+					"name": "meta.brace.square.sova"
+				},
+				{
+					"match": "\\{|\\}",
+					"name": "meta.brace.curly.sova"
+				}
+			]
+		}
+	}
+}
